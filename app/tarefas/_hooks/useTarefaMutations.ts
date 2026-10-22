@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { getResponsaveis, type ResponsavelLite } from '@/lib/responsaveis'
 import { trackEvent } from '@/lib/activityTracker'
 import { apenasSubtarefas, type ChecklistItem, type Row } from '../_lib/types'
+import { limparCache } from '@/lib/cacheConsulta'
 
 type Args = {
   rows: Row[]
@@ -229,6 +230,11 @@ export function useTarefaMutations({
         }).eq('task_id', selected.atividades.task_id)
         if (errAtv) throw errAtv
         mudouMatriz = true
+
+        // A lista de atividades fica guardada por dois minutos para a tela
+        // abrir rápido. Mexeu na atividade, o guardado está velho: esquecer
+        // aqui evita a próxima tela mostrar o nome antigo.
+        limparCache('atividades')
       }
 
       // Atualização otimista: dados + matriz onde aplicável
@@ -289,8 +295,21 @@ export function useTarefaMutations({
           }),
         }).catch(err => console.warn('[salvarDrawer] email reassign falhou:', err))
       }
-    } catch {
-      toast.error('Erro ao guardar os detalhes.', { id: toastId })
+    } catch (erro) {
+      // O motivo tem que chegar a quem está olhando. "Erro ao guardar" sozinho
+      // não diz se foi permissão, rede ou campo inválido — e sem isso a mesma
+      // tentativa se repete até alguém abrir o console.
+      const motivo =
+        erro instanceof Error
+          ? erro.message
+          : typeof erro === 'object' && erro && 'message' in erro
+            ? String((erro as { message: unknown }).message)
+            : ''
+
+      console.error('[salvarDrawer] falhou:', erro)
+      toast.error(motivo ? `Erro ao guardar: ${motivo}` : 'Erro ao guardar os detalhes.', {
+        id: toastId,
+      })
     } finally {
       setSavingDrawer(false)
       fecharDrawer()
@@ -388,6 +407,9 @@ export function useTarefaMutations({
 
       await refreshPlanners()
       await refresh()
+      // Atividade nova não está na lista guardada: sem isto, a tarefa aparece
+      // sem nome até o cache de dois minutos vencer.
+      limparCache('atividades')
       toast.success('Tarefa Ad Hoc criada!', { id: toastId })
 
       trackEvent('task_created', { task_id: atv.task_id, planner: 'Ad Hoc', nome })
