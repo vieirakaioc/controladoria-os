@@ -44,7 +44,9 @@ export default function ProjetosPage() {
   const router = useRouter()
   const [projetos, setProjetos] = useState<Projeto[]>([])
   const [loading, setLoading] = useState(true)
+  // Admin edita, apaga e gerencia anexos; criar projeto é liberado para qualquer usuário logado.
   const [isAdmin, setIsAdmin] = useState(false)
+  const [podeCriar, setPodeCriar] = useState(false)
   const [projetosOcupados, setProjetosOcupados] = useState<Set<string>>(new Set())
   const [apagandoId, setApagandoId] = useState<string | null>(null)
   
@@ -71,6 +73,7 @@ export default function ProjetosPage() {
     if (!user) return router.push('/login')
     const { data } = await supabase.from('profiles').select('role').eq('id', user.id).single()
     setIsAdmin(data?.role === 'admin')
+    setPodeCriar(true)
   }
 
   const carregarProjetos = async () => {
@@ -208,7 +211,7 @@ export default function ProjetosPage() {
           <p className="text-ink-500 text-sm mt-1.5 font-medium">Acompanhe as macro-entregas e faça drill-down nas atividades.</p>
         </div>
 
-        {isAdmin && (
+        {podeCriar && (
           <button onClick={abrirCriacao} className="flex items-center gap-2 bg-[#031D2D] hover:bg-navy-700 text-[#E5D6A7] px-6 py-3 rounded-md text-sm font-bold transition-all shadow-md">
             <Plus size={18} /> Novo Projeto
           </button>
@@ -349,14 +352,14 @@ export default function ProjetosPage() {
           {projetos.length === 0 && (
             <div className="col-span-full text-center py-20 text-ink-500 bg-white dark:bg-slate-900 rounded-lg border border-dashed border-line dark:border-slate-800 shadow-card">
               Nenhum projeto ativo no momento. 
-              {isAdmin && <span className="block mt-2 font-semibold text-[#031D2D] dark:text-white">Clique no botão "Novo Projeto" lá no topo para começar.</span>}
+              {podeCriar && <span className="block mt-2 font-semibold text-[#031D2D] dark:text-white">Clique no botão "Novo Projeto" lá no topo para começar.</span>}
             </div>
           )}
         </div>
       )}
 
-      {/* MODAL NOVO PROJETO (Apenas Admin) */}
-      {modalOpen && isAdmin && (
+      {/* MODAL DO PROJETO: criar é para todos; editar continua só para admin */}
+      {modalOpen && (editingId ? isAdmin : podeCriar) && (
         <div className="fixed inset-0 bg-[#031D2D]/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-lg shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 duration-200">
             <div className="p-6 border-b border-line dark:border-slate-800 flex justify-between items-center bg-navy-50/50 dark:bg-slate-950/50">
